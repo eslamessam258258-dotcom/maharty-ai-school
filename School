@@ -1,0 +1,165 @@
+                      <span>{v.meaning}</span>
+                      <small>{v.example}</small>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+            </div>
+          )}
+
+          {activeTab === "courses" && (
+            <section className="section">
+              <SectionHeading
+                icon={<BookOpen />}
+                title="الكورسات المتاحة"
+                subtitle="استكشف كورسات منظمة في مختلف المهارات."
+              />
+
+              <div className="courses-grid">
+                {courses.length === 0 ? (
+                  <p>لا توجد كورسات منشورة حالياً. أضف كورسات من لوحة التحكم أو Supabase.</p>
+                ) : (
+                  courses.map(c => (
+                    <div key={c.id} className="course-card">
+                      <h3>{c.title}</h3>
+                      <p>{c.description}</p>
+                      <span>المستوى: {c.level}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+          )}
+
+          {activeTab === "translate" && (
+            <section className="section">
+              <SectionHeading
+                icon={<Languages />}
+                title="المترجم الذكي"
+                subtitle="ترجم أي نصوص فورياً بدقة واحترافية."
+              />
+
+              <div className="panel translate-panel">
+                <form onSubmit={doTranslate}>
+                  <label>اكتب النص المراد ترجمته</label>
+                  <textarea
+                    rows={4}
+                    value={translationInput}
+                    onChange={e => setTranslationInput(e.target.value)}
+                    placeholder="اكتب هنا..."
+                  />
+
+                  <div className="translate-row">
+                    <label>إلى اللغة:</label>
+                    <select
+                      value={selectedLanguage}
+                      onChange={e => setSelectedLanguage(e.target.value)}
+                    >
+                      {LANGUAGES.map(l => (
+                        <option value={l.code} key={l.code}>
+                          {l.flag} {l.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    <button className="primary" disabled={translationLoading}>
+                      {translationLoading ? <LoaderCircle className="spin" /> : "ترجم الآن"}
+                    </button>
+                  </div>
+                </form>
+
+                {translationOutput && (
+                  <div className="translation-result">
+                    <h4>الترجمة:</h4>
+                    <p>{translationOutput}</p>
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {activeTab === "progress" && (
+            <section className="section">
+              <SectionHeading
+                icon={<Target />}
+                title="تقدمي التعليمي"
+                subtitle="مساراتك ودروسك السابقة."
+              />
+
+              <div className="paths-list">
+                {myPaths.length === 0 ? (
+                  <p>لم تقم بإنشاء أي مسارات أو دروس بعد. ابدأ من قسم المدرس الذكي!</p>
+                ) : (
+                  myPaths.map(p => (
+                    <div key={p.id} className="path-card">
+                      <div>
+                        <h3>{p.skill_name}</h3>
+                        <small>المستوى: {p.level} | الهدف: {p.goal}</small>
+                      </div>
+                      <span>{new Date(p.created_at).toLocaleDateString("ar")}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </section>
+          )}
+
+        </main>
+
+        {authOpen && (
+          <div className="modal-backdrop">
+            <div className="modal">
+              <button className="close-modal" onClick={() => setAuthOpen(false)}>
+                <X size={18} />
+              </button>
+
+              <h2>{authMode === "login" ? "تسجيل الدخول" : "حساب جديد"}</h2>
+
+              <form onSubmit={handleAuth}>
+                {authMode === "signup" && (
+                  <>
+                    <label>الاسم الكامل</label>
+                    <input name="full_name" placeholder="اسمك الكريم" required />
+                  </>
+                )}
+
+                <label>البريد الإلكتروني</label>
+                <input type="email" name="email" placeholder="name@example.com" required />
+
+                <label>كلمة المرور</label>
+                <input type="password" name="password" placeholder="••••••••" required />
+
+                <button className="primary full" disabled={busy}>
+                  {busy ? <LoaderCircle className="spin" /> : (authMode === "login" ? "دخول" : "إنشاء حساب")}
+                </button>
+              </form>
+
+              <p className="auth-switch">
+                {authMode === "login" ? "ليس لديك حساب؟" : "لديك حساب بالفعل؟"}
+                <button
+                  type="button"
+                  onClick={() => setAuthMode(authMode === "login" ? "signup" : "login")}
+                >
+                  {authMode === "login" ? "انشئ حساباً جديداً" : "سجل دخولك"}
+                </button>
+              </p>
+            </div>
+          </div>
+        )}
+
+      </div>
+    );
+  }
+
+  function SectionHeading({ icon, title, subtitle }) {
+    return (
+      <div className="section-heading">
+        <div className="heading-icon">{icon}</div>
+        <div>
+          <h2>{title}</h2>
+          <p>{subtitle}</p>
+        </div>
+      </div>
+    );
+  }
