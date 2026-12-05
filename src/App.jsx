@@ -576,9 +576,7 @@ export default function App() {
         ))}
       </nav>
 
-      {authOpen && (
-        <div className="backdrop" onClick={() => setAuthOpen(false)}>
-              {authOpen && (
+                    {authOpen && (
         <div className="backdrop" onClick={() => setAuthOpen(false)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <button className="modal-close" aria-label="إغلاق" onClick={() => setAuthOpen(false)}>
