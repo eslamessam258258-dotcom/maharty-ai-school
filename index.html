@@ -1,12 +1,351 @@
-<!doctype html>
-<html lang="ar" dir="rtl">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>مهارتي AI</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
-</html>
+/* === Bento Grid الرئيسية === */
+.bento-home {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 14px;
+  margin-top: 14px;
+  align-items: stretch;
+}
+
+.bento-character-card {
+  background: #ffffff;
+  border-radius: 28px;
+  box-shadow: 0 8px 28px rgba(99, 132, 255, 0.16);
+  border: 1px solid rgba(147, 174, 255, 0.35);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px 8px 0;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+.bento-character-card:hover {
+  transform: translateY(-2px);
+}
+.bento-character-card img {
+  width: 100%;
+  height: auto;
+  max-height: 360px;
+  object-fit: contain;
+}
+
+.bento-left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hero-card-new {
+  background: #1d9bf0;
+  color: #fff;
+  border: none;
+  border-radius: 24px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: right;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(29, 155, 240, 0.25);
+}
+.hero-card-new strong {
+  display: block;
+  font-size: 1.2rem;
+  margin-bottom: 4px;
+}
+.hero-card-new span {
+  font-size: 0.85rem;
+  opacity: 0.92;
+}
+.hero-circle {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  flex-shrink: 0;
+}
+
+.bento-bottom-row {
+  display: grid;
+  grid-template-columns: 1.5fr 0.8fr;
+  gap: 12px;
+  flex: 1;
+}
+
+.skills-box-blue {
+  background: #239be8;
+  border-radius: 24px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.skills-box-title {
+  color: #0b2942;
+  margin: 0 0 12px;
+  font-size: 1.15rem;
+}
+.skills-grid-2x2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.skill-pill-white {
+  background: #eef4f8;
+  border: none;
+  border-radius: 999px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.stats-col-new {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.stat-box-new {
+  background: #ffffff;
+  border-radius: 22px;
+  padding: 14px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(99, 132, 255, 0.14);
+  border: 1px solid rgba(147, 174, 255, 0.3);
+}
+.stat-top {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+.stat-box-new strong {
+  font-size: 1.5rem;
+  color: #0284c7;
+}
+.stat-box-new span {
+  font-size: 0.78rem;
+  color: #64748b;
+  margin-top: 4px;
+}
+
+/* === شريط التنقل الأسود العائم === */
+.bottom-nav {
+  display: none; /* إخفاء القديم لو لسه موجود */
+}
+.floating-black-nav {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 520px);
+  background: #0a0a0a;
+  border-radius: 999px;
+  padding: 8px 14px;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  z-index: 50;
+}
+.floating-black-nav button {
+  background: transparent;
+  border: none;
+  color: #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.72rem;
+  padding: 6px 12px;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.floating-black-nav button.on {
+  background: #e0f2fe;
+  color: #0284c7;
+  font-weight: 700;
+}
+
+/* === شاشة المدرسة الجديدة === */
+.teacher-split-layout {
+  display: grid;
+  grid-template-columns: 0.9fr 1.3fr;
+  gap: 14px;
+  margin-top: 10px;
+}
+.teacher-card-side {
+  background: #fff;
+  border-radius: 26px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+  padding: 12px 8px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  position: relative;
+  overflow: hidden;
+  min-height: 320px;
+}
+.teacher-card-side img {
+  width: 100%;
+  max-height: 310px;
+  object-fit: contain;
+}
+.state-badge {
+  position: absolute;
+  top: 10px;
+  background: rgba(15, 23, 42, 0.75);
+  color: #fff;
+  font-size: 0.72rem;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.chat-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+.chat-messages-area {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.bubble-new {
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  max-width: 88%;
+  line-height: 1.4;
+}
+.bubble-teacher-new {
+  background: #e2e4e9;
+  color: #1e293b;
+  align-self: flex-end;
+}
+.bubble-user-new {
+  background: #1c1c1e;
+  color: #ffffff;
+  align-self: flex-start;
+}
+
+.composer-new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mic-circle-blue {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #3b5bfd;
+  color: #fff;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.mic-circle-blue.active {
+  background: #ef4444;
+  animation: pulse 1.2s infinite;
+}
+.composer-new input {
+  flex: 1;
+  border-radius: 14px;
+  border: 1px solid #cbd5e1;
+  padding: 10px 12px;
+}
+.send-square-black {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: #0a0a0a;
+  color: #fff;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+/* === شاشة الاستريك (Streak) === */
+.streak-pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #c2410c;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.streak-modal {
+  text-align: center;
+}
+.streak-fire-circle {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #fff7ed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 12px;
+}
+.streak-days-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0;
+}
+.day-dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.day-dot.done {
+  background: #f97316;
+  color: #fff;
+}
+
+/* توافق الموبايل الصغير */
+@media (max-width: 520px) {
+  .bento-home {
+    grid-template-columns: 0.85fr 1.35fr;
+    gap: 10px;
+  }
+  .skills-grid-2x2 {
+    grid-template-columns: 1fr;
+  }
+  .teacher-split-layout {
+    grid-template-columns: 0.85fr 1.15fr;
+  }
+}
