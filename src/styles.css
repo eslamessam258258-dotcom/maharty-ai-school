@@ -1,0 +1,6 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+* { box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+body { margin: 0; background: linear-gradient(135deg, #1e1b4b, #4c1d95, #7c3aed); min-height: 100vh; color: white; }
+h1, h2, h3 { color: #1e1b4b; }
+button { background: #7c3aed !important; color: white !important; border: none !important; padding: 12px 22px !important; border-radius: 999px !important; font-weight: 800 !important; cursor: pointer; box-shadow: 0 8px 20px rgba(124,58,237,.4); }
+input, select, textarea { width: 100%; padding: 13px 15px; border: 2px solid #e9d5ff; border-radius: 16px; outline: none; background: white; color: #1e1b4b; }
