@@ -11,7 +11,8 @@ import {
   X,
   GraduationCap,
   Sparkles,
-  ArrowLeft
+  ArrowLeft,
+  Flame
 } from "lucide-react";
 import { supabase, supabaseReady } from "./supabase";
 import { translateText } from "./ai-translate";
@@ -38,7 +39,13 @@ const TEACHER_STATES = {
   speaking: "بتكلم..."
 };
 
-const TEACHER_IMG = "/teacher.jpg";
+// ربط كل حالة بصورتها من التصميم الجديد
+const TEACHER_IMAGES = {
+  idle: "/teacher-idle.png",
+  listening: "/teacher-idle.png",
+  thinking: "/teacher-thinking.png",
+  speaking: "/teacher-speaking.png"
+};
 
 export default function App() {
   const [started, setStarted] = useState(false);
@@ -68,6 +75,10 @@ export default function App() {
   const [selectedLanguage, setSelectedLanguage] = useState("en");
   const [translationOutput, setTranslationOutput] = useState("");
   const [translationLoading, setTranslationLoading] = useState(false);
+
+  // حالة شاشة الاستريك (تقدر تخليها true عند أول دخول)
+  const [streakOpen, setStreakOpen] = useState(false);
+  const [streakDays] = useState(3);
 
   const chatEndRef = useRef(null);
   const speakTimer = useRef(null);
@@ -132,7 +143,6 @@ export default function App() {
   }
 
   function toggleMic() {
-    // الآن شكل فقط. التسجيل الحقيقي يتوصل في خطوة الصوت.
     setTeacherState((s) => (s === "listening" ? "idle" : "listening"));
   }
 
@@ -223,16 +233,21 @@ export default function App() {
     }
   }
 
-  /* شاشة الترحيب */
   if (!started) {
     return (
       <div className="welcome">
         <div className="welcome-photo">
-          <img src={TEACHER_IMG} alt="مدرستك الذكية" />
+          <img src={TEACHER_IMAGES.speaking} alt="مدرستك الذكية" />
         </div>
         <h1>مهارتي AI</h1>
         <p>اتكلم مع مدرستك، اسألها، وتعلّم أي مهارة بالصوت.</p>
-        <button className="btn btn-primary btn-wide" onClick={() => setStarted(true)}>
+        <button
+          className="btn btn-primary btn-wide"
+          onClick={() => {
+            setStarted(true);
+            setStreakOpen(true); // تفتح شاشة الاستريك أول ما يبدأ
+          }}
+        >
           ابدأ التعلم <ArrowLeft size={18} />
         </button>
       </div>
@@ -254,18 +269,28 @@ export default function App() {
           <span className="brand-mark"><GraduationCap size={20} /></span>
           <strong>مهارتي AI</strong>
         </div>
-        {session ? (
-          <button className="btn btn-soft btn-sm" onClick={handleLogout}>
-            خروج
-          </button>
-        ) : (
+        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
           <button
-            className="btn btn-primary btn-sm"
-            onClick={() => { setAuthMode("login"); setAuthOpen(true); }}
+            className="streak-pill"
+            onClick={() => setStreakOpen(true)}
+            title="أيام الاستمرار"
           >
-            دخول
+            <Flame size={16} fill="#f97316" color="#f97316" />
+            <span>{streakDays}</span>
           </button>
-        )}
+          {session ? (
+            <button className="btn btn-soft btn-sm" onClick={handleLogout}>
+              خروج
+            </button>
+          ) : (
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={() => { setAuthMode("login"); setAuthOpen(true); }}
+            >
+              دخول
+            </button>
+          )}
+        </div>
       </header>
 
       <main className="main">
@@ -281,42 +306,67 @@ export default function App() {
           </div>
         )}
 
-        {/* الرئيسية */}
+        {/* الرئيسية - التصميم الجديد Bento Grid */}
         {activeTab === "home" && (
           <section className="page">
             <h2 className="greet">أهلاً{userName ? ` ${userName}` : ""}</h2>
             <p className="muted">إيه اللي تحب تتعلمه النهاردة؟</p>
 
-            <button className="hero-card" onClick={() => setActiveTab("teacher")}>
-              <img src={TEACHER_IMG} alt="" />
-              <div>
-                <strong>ابدأ حصة مع مدرستك</strong>
-                <span>اتكلم أو اكتب، وهي بترد عليك.</span>
+            <div className="bento-home">
+              {/* العمود الأيمن: كارت الشخصية الكامل */}
+              <div className="bento-character-card" onClick={() => setActiveTab("teacher")}>
+                <img src={TEACHER_IMAGES.speaking} alt="مدرستك" />
               </div>
-            </button>
 
-            <h3 className="section-title">مهاراتك</h3>
-            <div className="skill-row">
-              {SKILLS.map((s) => (
-                <button
-                  key={s.id}
-                  className="skill-chip"
-                  onClick={() => { setSkillId(s.id); setActiveTab("teacher"); }}
-                >
-                  <span>{s.icon}</span>{s.name}
+              {/* العمود الأيسر: الكروت */}
+              <div className="bento-left-col">
+                <button className="hero-card-new" onClick={() => setActiveTab("teacher")}>
+                  <div className="hero-text">
+                    <strong>ابدأ حصة مع مدرستك</strong>
+                    <span>اتكلم أو اكتب، وهي بترد عليك.</span>
+                  </div>
+                  <div className="hero-circle" />
                 </button>
-              ))}
-            </div>
 
-            <h3 className="section-title">تقدمك</h3>
-            <div className="stats">
-              <div className="stat"><strong>{myPaths.length}</strong><span>دروس أنشأتها</span></div>
-              <div className="stat"><strong>{messages.filter((m) => m.role === "user").length}</strong><span>أسئلة سألتها</span></div>
+                <div className="bento-bottom-row">
+                  {/* كارت المهارات الأزرق */}
+                  <div className="skills-box-blue">
+                    <h3 className="skills-box-title">مهاراتك</h3>
+                    <div className="skills-grid-2x2">
+                      {SKILLS.map((s) => (
+                        <button
+                          key={s.id}
+                          className="skill-pill-white"
+                          onClick={() => { setSkillId(s.id); setActiveTab("teacher"); }}
+                        >
+                          <span>{s.icon}</span>
+                          <span>{s.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* عمود الإحصائيات */}
+                  <div className="stats-col-new">
+                    <div className="stat-box-new">
+                      <div className="stat-top">
+                        <strong>{myPaths.length}</strong>
+                        <small>تقدمك</small>
+                      </div>
+                      <span>دروس أنشأتها</span>
+                    </div>
+                    <div className="stat-box-new">
+                      <strong>{messages.filter((m) => m.role === "user").length}</strong>
+                      <span>أسئلة سألتها</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
         )}
 
-        {/* المدرسة */}
+        {/* المدرسة - التصميم الجديد */}
         {activeTab === "teacher" && (
           <section className="page page-teacher">
             <div className="teacher-bar">
@@ -381,64 +431,61 @@ export default function App() {
               </div>
             )}
 
-            <div className="stage" data-state={teacherState}>
-              <div className="portrait">
-                <span className="halo halo-1" />
-                <span className="halo halo-2" />
-                <img src={TEACHER_IMG} alt="المدرسة" />
-                <span className="think-dots"><i /><i /><i /></span>
+            {/* تقسيمة الشات الجديدة: الشخصية على الشمال والشات على اليمين */}
+            <div className="teacher-split-layout" dir="ltr">
+              <div className="teacher-card-side" data-state={teacherState}>
+                <img src={TEACHER_IMAGES[teacherState]} alt="المدرسة" />
+                <div className="state-badge">{TEACHER_STATES[teacherState]}</div>
               </div>
 
-              <div className="state-label">
-                {teacherState === "speaking" && (
-                  <span className="bars"><i /><i /><i /><i /><i /></span>
-                )}
-                {TEACHER_STATES[teacherState]}
+              <div className="chat-side" dir="rtl">
+                <div className="chat-messages-area">
+                  {messages.length === 0 && (
+                    <div className="bubble-new bubble-teacher-new">
+                      أهلاً! أنا مدرستك. اسألني أي سؤال أو قولي أبدأ منين.
+                    </div>
+                  )}
+                  {messages.length === 0 && (
+                    <div className="quick">
+                      <button onClick={() => setChatInput("اشرح لي الأساسيات ببساطة")}>اشرح لي الأساسيات</button>
+                      <button onClick={() => setChatInput("أعطني تمريناً سريعاً")}>أعطني تمريناً</button>
+                    </div>
+                  )}
+                  {messages.map((m, i) => (
+                    <div
+                      key={i}
+                      className={`bubble-new ${m.role === "user" ? "bubble-user-new" : "bubble-teacher-new"}`}
+                    >
+                      {m.content}
+                    </div>
+                  ))}
+                  {chatLoading && (
+                    <div className="bubble-new bubble-teacher-new bubble-typing"><i /><i /><i /></div>
+                  )}
+                  <div ref={chatEndRef} />
+                </div>
+
+                {/* شريط الإدخال والمايك */}
+                <form className="composer-new" onSubmit={sendChatMessage}>
+                  <button
+                    type="button"
+                    className={`mic-circle-blue ${teacherState === "listening" ? "active" : ""}`}
+                    onClick={toggleMic}
+                    aria-label="تسجيل صوتك"
+                  >
+                    <Mic size={22} />
+                  </button>
+                  <input
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder="اكتب سؤالك..."
+                  />
+                  <button className="send-square-black" disabled={chatLoading} aria-label="إرسال">
+                    <Send size={18} />
+                  </button>
+                </form>
               </div>
-
-              <button
-                className="mic"
-                onClick={toggleMic}
-                aria-label="تسجيل صوتك"
-                aria-pressed={teacherState === "listening"}
-              >
-                <Mic size={26} />
-              </button>
             </div>
-
-            <div className="chat">
-              {messages.length === 0 && (
-                <div className="bubble bubble-teacher">
-                  أهلاً! أنا مدرستك. اسألني أي سؤال أو قولي أبدأ منين.
-                </div>
-              )}
-              {messages.length === 0 && (
-                <div className="quick">
-                  <button onClick={() => setChatInput("اشرح لي الأساسيات ببساطة")}>اشرح لي الأساسيات</button>
-                  <button onClick={() => setChatInput("أعطني تمريناً سريعاً")}>أعطني تمريناً</button>
-                </div>
-              )}
-              {messages.map((m, i) => (
-                <div key={i} className={`bubble ${m.role === "user" ? "bubble-user" : "bubble-teacher"}`}>
-                  {m.content}
-                </div>
-              ))}
-              {chatLoading && (
-                <div className="bubble bubble-teacher bubble-typing"><i /><i /><i /></div>
-              )}
-              <div ref={chatEndRef} />
-            </div>
-
-            <form className="composer" onSubmit={sendChatMessage}>
-              <input
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                placeholder="اكتب سؤالك هنا..."
-              />
-              <button className="btn btn-primary btn-icon" disabled={chatLoading} aria-label="إرسال">
-                <Send size={18} />
-              </button>
-            </form>
 
             <div className="demo">
               <span>تجربة الحركات:</span>
@@ -519,94 +566,4 @@ export default function App() {
                 placeholder="اكتب هنا..."
               />
               <label>إلى اللغة</label>
-              <select value={selectedLanguage} onChange={(e) => setSelectedLanguage(e.target.value)}>
-                {LANGUAGES.map((l) => (
-                  <option value={l.code} key={l.code}>{l.flag} {l.name}</option>
-                ))}
-              </select>
-              <button className="btn btn-primary btn-wide" disabled={translationLoading}>
-                {translationLoading ? <LoaderCircle className="spin" size={18} /> : "ترجم"}
-              </button>
-            </form>
-            {translationOutput && (
-              <div className="card result">
-                <small className="muted">الترجمة</small>
-                <p className="pre">{translationOutput}</p>
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* تقدمي */}
-        {activeTab === "progress" && (
-          <section className="page">
-            <h2 className="greet">تقدمي</h2>
-            <p className="muted">دروسك ومساراتك السابقة.</p>
-            {myPaths.length === 0 ? (
-              <div className="empty">لسه ما أنشأتش دروس. ابدأ من صفحة المدرسة.</div>
-            ) : (
-              <div className="list">
-                {myPaths.map((p, i) => (
-                  <div key={p.id || i} className="card row">
-                    <div>
-                      <h3>{p.skill_name}</h3>
-                      <small className="muted">{p.level} · {p.goal}</small>
-                    </div>
-                    <small className="muted">
-                      {p.created_at ? new Date(p.created_at).toLocaleDateString("ar") : ""}
-                    </small>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-      </main>
-
-      <nav className="bottom-nav" aria-label="التنقل">
-        {NAV.map(({ id, label, Icon }) => (
-          <button
-            key={id}
-            className={activeTab === id ? "on" : ""}
-            onClick={() => setActiveTab(id)}
-          >
-            <Icon size={21} />
-            <span>{label}</span>
-          </button>
-        ))}
-      </nav>
-
-                    {authOpen && (
-        <div className="backdrop" onClick={() => setAuthOpen(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <button className="modal-close" aria-label="إغلاق" onClick={() => setAuthOpen(false)}>
-              <X size={18} />
-            </button>
-            <h2>{authMode === "login" ? "تسجيل الدخول" : "حساب جديد"}</h2>
-            <form onSubmit={handleAuth}>
-              {authMode === "signup" && (
-                <>
-                  <label>الاسم</label>
-                  <input name="full_name" required />
-                </>
-              )}
-              <label>البريد الإلكتروني</label>
-              <input type="email" name="email" placeholder="name@example.com" required />
-              <label>كلمة المرور</label>
-              <input type="password" name="password" required />
-              <button className="btn btn-primary btn-wide" disabled={busy}>
-                {busy ? <LoaderCircle className="spin" size={18} /> : authMode === "login" ? "دخول" : "إنشاء حساب"}
-              </button>
-            </form>
-            <p className="switch">
-              {authMode === "login" ? "ما عندكش حساب؟" : "عندك حساب؟"}
-              <button type="button" onClick={() => setAuthMode(authMode === "login" ? "signup" : "login")}>
-                {authMode === "login" ? "أنشئ حساباً" : "سجّل دخولك"}
-              </button>
-            </p>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-      }
+              <select value={selectedLanguage} onChange={(e) => setSelectedLanguage(e.target.v
