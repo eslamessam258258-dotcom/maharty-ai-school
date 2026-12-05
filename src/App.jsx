@@ -578,4 +578,37 @@ export default function App() {
 
       {authOpen && (
         <div className="backdrop" onClick={() => setAuthOpen(false)}>
-          <div className="modal" onClick={(e) => e.st
+              {authOpen && (
+        <div className="backdrop" onClick={() => setAuthOpen(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <button className="modal-close" aria-label="إغلاق" onClick={() => setAuthOpen(false)}>
+              <X size={18} />
+            </button>
+            <h2>{authMode === "login" ? "تسجيل الدخول" : "حساب جديد"}</h2>
+            <form onSubmit={handleAuth}>
+              {authMode === "signup" && (
+                <>
+                  <label>الاسم</label>
+                  <input name="full_name" required />
+                </>
+              )}
+              <label>البريد الإلكتروني</label>
+              <input type="email" name="email" placeholder="name@example.com" required />
+              <label>كلمة المرور</label>
+              <input type="password" name="password" required />
+              <button className="btn btn-primary btn-wide" disabled={busy}>
+                {busy ? <LoaderCircle className="spin" size={18} /> : authMode === "login" ? "دخول" : "إنشاء حساب"}
+              </button>
+            </form>
+            <p className="switch">
+              {authMode === "login" ? "ما عندكش حساب؟" : "عندك حساب؟"}
+              <button type="button" onClick={() => setAuthMode(authMode === "login" ? "signup" : "login")}>
+                {authMode === "login" ? "أنشئ حساباً" : "سجّل دخولك"}
+              </button>
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+      }
