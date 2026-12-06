@@ -1,20 +1,22 @@
-import React, { useState, useEffect } from "react";
-import { 
-  BookOpen, 
-  Languages, 
-  Target, 
-  MessageSquare, 
-  User, 
-  Sparkles, 
-  Send, 
-  LoaderCircle, 
-  X, 
-  CheckCircle,
-  Menu,
-  GraduationCap
+import React, { useState, useEffect, useRef } from "react";
+import {
+  Home,
+  MessageCircle,
+  BookOpen,
+  Languages,
+  Target,
+  Mic,
+  Send,
+  LoaderCircle,
+  X,
+  Sparkles,
+  ArrowLeft
 } from "lucide-react";
 import { supabase, supabaseReady } from "./supabase";
 import { translateText } from "./ai-translate";
+import poseWave from "./teacher-wave.jpg";
+import poseThink from "./teacher-think.jpg";
+import faceImg from "./teacher-Face.jpg";
 
 const LANGUAGES = [
   { code: "en", name: "الإنجليزية", flag: "🇬🇧" },
@@ -24,16 +26,47 @@ const LANGUAGES = [
   { code: "es", name: "الإسبانية", flag: "🇪🇸" }
 ];
 
+const SKILLS = [
+  { id: "language", name: "اللغات", icon: "🌐" },
+  { id: "programming", name: "البرمجة", icon: "💻" },
+  { id: "business", name: "الأعمال", icon: "📈" },
+  { id: "design", name: "التصميم", icon: "🎨" }
+];
+
+const STATE_LABEL = {
+  idle: "مستعدة لك",
+  listening: "بسمعك...",
+  thinking: "بفكر...",
+  speaking: "بتكلم..."
+};
+
+const POSE_FOR = {
+  idle: poseWave,
+  listening: poseWave,
+  thinking: poseThink,
+  speaking: poseWave
+};
+
+const DEMO = new URLSearchParams(window.location.search).has("demo");
+
+async function readJson(res) {
+  const raw = await res.text();
+  try {
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState("teacher");
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [tab, setTab] = useState("home");
   const [session, setSession] = useState(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState("login");
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  // Teacher & Lesson States
   const [skillId, setSkillId] = useState("language");
   const [languageCode, setLanguageCode] = useState("en");
   const [level, setLevel] = useState("مبتدئ");
@@ -41,57 +74,61 @@ export default function App() {
   const [messages, setMessages] = useState([]);
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
-  
-  // Generated Lesson / Courses
-  const [currentLesson, setCurrentLesson] = useState(null);
-  const [lessonLoading, setLessonLoading] = useState(false);
-  const [courses, setCourses] = useState([]);
-  const [myPaths, setMyPaths] = useState([]);
+  const [tState, setTState] = useState("idle");
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
-  // Translate States
-  const [translationInput, setTranslationInput] = useState("");
-  const [selectedLanguage, setSelectedLanguage] = useState("en");
-  const [translationOutput, setTranslationOutput] = useState("");
-  const [translationLoading, setTranslationLoading] = useState(false);
+  const [lesson, setLesson] = useState(null);
+  const [lessonLoading, setLessonLoading] = useState(false);
+  const [courses] = useState([]);
+  const [paths, setPaths] = useState([]);
+
+  const [trIn, setTrIn] = useState("");
+  const [trLang, setTrLang] = useState("en");
+  const [trOut, setTrOut] = useState("");
+  const [trLoading, setTrLoading] = useState(false);
+
+  const endRef = useRef(null);
+  const timer = useRef(null);
 
   useEffect(() => {
     if (!supabaseReady || !supabase) return;
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-    });
-
+    supabase.auth.getSession().then(({ data: { session } }) => setSession(session));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [messages, chatLoading]);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const headers = () => {
+    const h = { "Content-Type": "application/json" };
+    if (session?.access_token) h.Authorization = `Bearer ${session.access_token}`;
+    return h;
+  };
 
   async function handleAuth(e) {
     e.preventDefault();
     if (!supabase) {
-      setErrorMsg("يرجى إعداد Supabase أولاً.");
+      setErrorMsg("Supabase غير مربوط بعد. أضف المفاتيح في ملف .env.");
       return;
     }
-
     setBusy(true);
     setErrorMsg("");
-
-    const formData = new FormData(e.currentTarget);
-    const email = formData.get("email");
-    const password = formData.get("password");
-    const fullName = formData.get("full_name");
-
+    const fd = new FormData(e.currentTarget);
+    const email = fd.get("email");
+    const password = fd.get("password");
     try {
       if (authMode === "signup") {
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { full_name: fullName } }
+          options: { data: { full_name: fd.get("full_name") } }
         });
         if (error) throw error;
-        alert("تم إنشاء الحساب بنجاح! تحقق من بريدك الإلكتروني لتأكيد الحساب.");
+        alert("تم إنشاء الحساب. افتح بريدك وأكّد الحساب.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -104,70 +141,65 @@ export default function App() {
     }
   }
 
-  async function handleLogout() {
+  async function logout() {
     if (supabase) await supabase.auth.signOut();
   }
 
-  async function sendChatMessage(e) {
+  function toggleMic() {
+    setTState((s) => (s === "listening" ? "idle" : "listening"));
+  }
+
+  async function sendChat(e) {
     e.preventDefault();
     if (!chatInput.trim() || chatLoading) return;
-
-    const userMsg = chatInput.trim();
+    const text = chatInput.trim();
     setChatInput("");
-    const newMsgs = [...messages, { role: "user", content: userMsg }];
-    setMessages(newMsgs);
+    const next = [...messages, { role: "user", content: text }];
+    setMessages(next);
     setChatLoading(true);
-
+    setTState("thinking");
+    setErrorMsg("");
     try {
-      const headers = { "Content-Type": "application/json" };
-      if (session?.access_token) {
-        headers["Authorization"] = `Bearer ${session.access_token}`;
-      }
-
       const res = await fetch("/api/teacher-chat", {
         method: "POST",
-        headers,
-        body: JSON.stringify({
-          skillId,
-          languageCode,
-          level,
-          messages: newMsgs
-        })
+        headers: headers(),
+        body: JSON.stringify({ skillId, languageCode, level, messages: next })
       });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "تعذر إرسال الرسالة");
-
-      setMessages([...newMsgs, { role: "assistant", content: data.reply }]);
+      const data = await readJson(res);
+      if (!res.ok || !data.reply) {
+        throw new Error(data.error || "السيرفر لا يرد بعد. نوصّله في الخطوة القادمة.");
+      }
+      setMessages([...next, { role: "assistant", content: data.reply }]);
+      setTState("speaking");
+      clearTimeout(timer.current);
+      timer.current = setTimeout(
+        () => setTState("idle"),
+        Math.min(9000, 1500 + data.reply.length * 45)
+      );
     } catch (err) {
       setErrorMsg(err.message);
+      setTState("idle");
     } finally {
       setChatLoading(false);
     }
   }
 
-  async function generateLesson() {
+  async function makeLesson() {
     setLessonLoading(true);
     setErrorMsg("");
     try {
-      const headers = { "Content-Type": "application/json" };
-      if (session?.access_token) {
-        headers["Authorization"] = `Bearer ${session.access_token}`;
-      }
-
       const res = await fetch("/api/lesson", {
         method: "POST",
-        headers,
+        headers: headers(),
         body: JSON.stringify({ skillId, languageCode, level, goal })
       });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "تعذر إنشاء الدرس");
-
-      setCurrentLesson(data.lesson);
-      if (data.path) {
-        setMyPaths(prev => [data.path, ...prev]);
+      const data = await readJson(res);
+      if (!res.ok || !data.lesson) {
+        throw new Error(data.error || "السيرفر لا يرد بعد. نوصّله في الخطوة القادمة.");
       }
+      setLesson(data.lesson);
+      if (data.path) setPaths((p) => [data.path, ...p]);
+      setSettingsOpen(false);
     } catch (err) {
       setErrorMsg(err.message);
     } finally {
@@ -177,351 +209,365 @@ export default function App() {
 
   async function doTranslate(e) {
     e.preventDefault();
-    if (!translationInput.trim() || translationLoading) return;
-
-    setTranslationLoading(true);
+    if (!trIn.trim() || trLoading) return;
+    setTrLoading(true);
     setErrorMsg("");
     try {
-      const result = await translateText(translationInput, selectedLanguage);
-      setTranslationOutput(result);
+      setTrOut(await translateText(trIn, trLang));
     } catch (err) {
       setErrorMsg(err.message);
     } finally {
-      setTranslationLoading(false);
+      setTrLoading(false);
     }
   }
 
+  const skill = SKILLS.find((s) => s.id === skillId);
+  const lang = LANGUAGES.find((l) => l.code === languageCode);
+  const userName =
+    session?.user?.user_metadata?.full_name || session?.user?.email?.split("@")[0] || "";
+
+  /* شاشة الترحيب */
+  if (!started) {
+    return (
+      <div className="welcome">
+        <div className="char-card welcome-card">
+          <img src={poseWave} alt="مدرستك" />
+        </div>
+        <h1>مهارتي AI</h1>
+        <p>مدرستك الذكية. اتكلم معاها، اسألها، وتعلّم أي مهارة.</p>
+        <button className="btn btn-blue btn-wide" onClick={() => setStarted(true)}>
+          ابدأ التعلم <ArrowLeft size={18} />
+        </button>
+      </div>
+    );
+  }
+
+  const NAV = [
+    { id: "home", label: "الرئيسية", Icon: Home },
+    { id: "teacher", label: "المدرسة", Icon: MessageCircle },
+    { id: "courses", label: "الكورسات", Icon: BookOpen },
+    { id: "translate", label: "المترجم", Icon: Languages },
+    { id: "progress", label: "تقدمي", Icon: Target }
+  ];
+
   return (
-    <div className="app-shell">
+    <div className="app">
       <header className="topbar">
-        <a href="#" className="brand">
-          <div className="brand-mark">
-            <GraduationCap size={24} color="#fff" />
-          </div>
-          <div>
-            <strong>مهارتي AI</strong>
-            <small>مدرستك الذكية</small>
-          </div>
-        </a>
-
-        <nav className="desktop-nav">
-          <button className={`nav-link ${activeTab === "teacher" ? "active" : ""}`} onClick={() => setActiveTab("teacher")}>
-            <MessageSquare size={16} /> المدرس الذكي
+        <strong className="logo">مهارتي AI</strong>
+        {session ? (
+          <button className="btn btn-light btn-sm" onClick={logout}>
+            خروج
           </button>
-          <button className={`nav-link ${activeTab === "courses" ? "active" : ""}`} onClick={() => setActiveTab("courses")}>
-            <BookOpen size={16} /> الكورسات
+        ) : (
+          <button
+            className="btn btn-blue btn-sm"
+            onClick={() => { setAuthMode("login"); setAuthOpen(true); }}
+          >
+            دخول
           </button>
-          <button className={`nav-link ${activeTab === "translate" ? "active" : ""}`} onClick={() => setActiveTab("translate")}>
-            <Languages size={16} /> المترجم
-          </button>
-          <button className={`nav-link ${activeTab === "progress" ? "active" : ""}`} onClick={() => setActiveTab("progress")}>
-            <Target size={16} /> تقدمي
-          </button>
-        </nav>
-
-        <div className="top-actions">
-          {session ? (
-            <button className="secondary small" onClick={handleLogout}>خروج ({session.user.email?.split("@")[0]})</button>
-          ) : (
-            <button className="primary small" onClick={() => { setAuthMode("login"); setAuthOpen(true); }}>دخول</button>
-          )}
-          <button className="icon-button mobile-toggle" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
-            <Menu size={20} />
-          </button>
-        </div>
+        )}
       </header>
-
-      {mobileMenuOpen && (
-        <div className="mobile-nav">
-          <button onClick={() => { setActiveTab("teacher"); setMobileMenuOpen(false); }}><MessageSquare size={16} /> المدرس الذكي</button>
-          <button onClick={() => { setActiveTab("courses"); setMobileMenuOpen(false); }}><BookOpen size={16} /> الكورسات</button>
-          <button onClick={() => { setActiveTab("translate"); setMobileMenuOpen(false); }}><Languages size={16} /> المترجم</button>
-          <button onClick={() => { setActiveTab("progress"); setMobileMenuOpen(false); }}><Target size={16} /> تقدمي</button>
-        </div>
-      )}
 
       <main className="main">
         {!supabaseReady && (
-          <div className="setup-warning">
-            <span>⚠️ تنبيه: لم يتم ربط Supabase بشكل كامل. بعض ميزات حفظ التقدم تتطلب إعداد المفاتيح.</span>
-          </div>
+          <div className="banner banner-warn">حفظ التقدم وتسجيل الدخول يحتاجان ربط Supabase.</div>
         )}
-
         {errorMsg && (
-          <div className="notice">
+          <div className="banner banner-error">
             <span>{errorMsg}</span>
-            <button onClick={() => setErrorMsg("")}><X size={16} /></button>
+            <button aria-label="إغلاق" onClick={() => setErrorMsg("")}><X size={16} /></button>
           </div>
         )}
 
-        {activeTab === "teacher" && (
-          <div className="teacher-layout">
-            <aside className="panel teacher-settings">
-              <h3>إعدادات الجلسة</h3>
-              
-              <label>المهارة المطلوبة</label>
-              <div className="skill-options">
-                {[
-                  { id: "language", name: "تعلم اللغات", icon: "🌐" },
-                  { id: "programming", name: "البرمجة", icon: "💻" },
-                  { id: "business", name: "الأعمال", icon: "📈" },
-                  { id: "design", name: "التصميم", icon: "🎨" }
-                ].map(s => (
+        {/* الرئيسية */}
+        {tab === "home" && (
+          <section className="board">
+            <button className="hero" onClick={() => setTab("teacher")}>
+              <span className="hero-face"><img src={faceImg} alt="" /></span>
+              <span className="hero-text">
+                <strong>ابدأ حصة مع مدرستك</strong>
+                <small>اتكلم أو اكتب، وهي بترد عليك.</small>
+              </span>
+            </button>
+
+            <div className="skills-card">
+              <h3>مهاراتك</h3>
+              <div className="pills">
+                {SKILLS.map((s) => (
                   <button
                     key={s.id}
-                    className={`skill-option ${skillId === s.id ? "chosen" : ""}`}
-                    onClick={() => setSkillId(s.id)}
+                    className="pill"
+                    onClick={() => { setSkillId(s.id); setTab("teacher"); }}
                   >
-                    <span>{s.icon}</span> {s.name}
+                    <span>{s.name}</span>
+                    <i>{s.icon}</i>
                   </button>
                 ))}
               </div>
+            </div>
 
-              {skillId === "language" && (
-                <>
-                  <label>اللغة المستهدفة</label>
-                  <select value={languageCode} onChange={e => setLanguageCode(e.target.value)}>
-                    {LANGUAGES.map(l => (
-                      <option value={l.code} key={l.code}>{l.flag} {l.name}</option>
-                    ))}
-                  </select>
-                </>
-              )}
-
-              <label>المستوى التعليمي</label>
-              <select value={level} onChange={e => setLevel(e.target.value)}>
-                <option value="مبتدئ">مبتدئ</option>
-                <option value="متوسط">متوسط</option>
-                <option value="متقدم">متقدم</option>
-              </select>
-
-              <label>الهدف أو السؤال (اختياري)</label>
-              <input
-                value={goal}
-                onChange={e => setGoal(e.target.value)}
-                placeholder="مثال: أريد تعلم القواعد الأساسية..."
-              />
-
-              <button className="primary full" style={{ marginTop: "1rem" }} onClick={generateLesson} disabled={lessonLoading}>
-                {lessonLoading ? <LoaderCircle className="spin" /> : <><Sparkles size={16} /> أنشئ درساً تفاعلياً</>}
-              </button>
-            </aside>
-
-            <section className="panel teacher-chat">
-              <div className="teacher-profile">
-                <div className="mini-avatar">AI</div>
-                <div>
-                  <strong>مدرس مهارتي الذكي</strong>
-                  <small>متاح لمساعدتك على مدار الساعة</small>
+            <div className="lower">
+              <div className="char-card home-char">
+                <img src={poseWave} alt="مدرستك" />
+              </div>
+              <div className="stats">
+                <div className="stat">
+                  <strong>{paths.length}</strong>
+                  <span>دروس أنشأتها</span>
                 </div>
-                <div className="online-dot">متصل</div>
+                <div className="stat">
+                  <strong>{messages.filter((m) => m.role === "user").length}</strong>
+                  <span>أسئلة سألتها</span>
+                </div>
+              </div>
+            </div>
+            {userName && <p className="hello">أهلاً {userName}</p>}
+          </section>
+        )}
+
+        {/* المدرسة */}
+        {tab === "teacher" && (
+          <section className="teacher">
+            <div className="teacher-top">
+              <button className="btn btn-light btn-sm" onClick={() => setSettingsOpen(!settingsOpen)}>
+                {skill?.icon} {skill?.name} · {level}
+                {skillId === "language" && lang ? ` · ${lang.flag}` : ""}
+              </button>
+            </div>
+
+            {settingsOpen && (
+              <div className="sheet">
+                <label>المهارة</label>
+                <div className="chips">
+                  {SKILLS.map((s) => (
+                    <button
+                      key={s.id}
+                      className={`chip ${skillId === s.id ? "on" : ""}`}
+                      onClick={() => setSkillId(s.id)}
+                    >
+                      {s.icon} {s.name}
+                    </button>
+                  ))}
+                </div>
+                {skillId === "language" && (
+                  <>
+                    <label>اللغة المستهدفة</label>
+                    <select value={languageCode} onChange={(e) => setLanguageCode(e.target.value)}>
+                      {LANGUAGES.map((l) => (
+                        <option key={l.code} value={l.code}>{l.flag} {l.name}</option>
+                      ))}
+                    </select>
+                  </>
+                )}
+                <label>المستوى</label>
+                <select value={level} onChange={(e) => setLevel(e.target.value)}>
+                  <option value="مبتدئ">مبتدئ</option>
+                  <option value="متوسط">متوسط</option>
+                  <option value="متقدم">متقدم</option>
+                </select>
+                <label>هدفك (اختياري)</label>
+                <input
+                  value={goal}
+                  onChange={(e) => setGoal(e.target.value)}
+                  placeholder="مثال: أتعلم القواعد الأساسية"
+                />
+                <button className="btn btn-blue btn-wide" onClick={makeLesson} disabled={lessonLoading}>
+                  {lessonLoading ? <LoaderCircle className="spin" size={18} /> : <><Sparkles size={16} /> أنشئ درساً</>}
+                </button>
+              </div>
+            )}
+
+            <div className="stage" data-state={tState}>
+              <div className="char-card stage-card">
+                <span className="state-tag">{STATE_LABEL[tState]}</span>
+                <img src={POSE_FOR[tState]} alt="المدرسة" />
               </div>
 
-              <div className="chat-messages">
-                {messages.length === 0 ? (
-                  <div className="chat-welcome">
-                    <div className="welcome-icon">👋</div>
-                    <h3>أهلاً بك في مدرسك الذكي!</h3>
-                    <p>اسألني أي سؤال في المهارة التي اخترتها، أو اطلب مني شرح قاعدة أو تمرين عملي.</p>
-                    <div className="suggestions">
+              <div className="chat">
+                {messages.length === 0 && (
+                  <>
+                    <div className="bubble bubble-t">أهلاً! أنا مدرستك. اسألني أي سؤال.</div>
+                    <div className="quick">
                       <button onClick={() => setChatInput("اشرح لي الأساسيات ببساطة")}>اشرح لي الأساسيات</button>
                       <button onClick={() => setChatInput("أعطني تمريناً سريعاً")}>أعطني تمريناً</button>
                     </div>
-                  </div>
-                ) : (
-                  messages.map((m, i) => (
-                    <div key={i} className={`message ${m.role}`}>
-                      <span>{m.role === "user" ? "أنت" : "المدرس الذكي"}</span>
-                      <p>{m.content}</p>
-                    </div>
-                  ))
+                  </>
                 )}
+                {messages.map((m, i) => (
+                  <div key={i} className={`bubble ${m.role === "user" ? "bubble-u" : "bubble-t"}`}>
+                    {m.content}
+                  </div>
+                ))}
                 {chatLoading && (
-                  <div className="message assistant">
-                    <span>المدرس الذكي</span>
-                    <p><LoaderCircle className="spin" size={18} /> جاري الكتابة...</p>
-                  </div>
+                  <div className="bubble bubble-t typing"><i /><i /><i /></div>
                 )}
-              </div>
-
-              <form onSubmit={sendChatMessage} className="chat-form">
-                <input
-                  value={chatInput}
-                  onChange={e => setChatInput(e.target.value)}
-                  placeholder="اكتب سؤالك هنا..."
-                />
-                <button className="primary" disabled={chatLoading}>
-                  <Send size={18} />
-                </button>
-              </form>
-            </section>
-          </div>
-        )}
-
-        {currentLesson && (
-          <div className="panel" style={{ marginTop: "2rem" }}>
-            <h2>{currentLesson.title}</h2>
-            <p style={{ color: "var(--text-muted)", margin: "0.5rem 0 1rem" }}>{currentLesson.description}</p>
-            
-            <h4>الأهداف:</h4>
-            <ul>
-              {currentLesson.objectives?.map((obj, i) => (
-                <li key={i}>{obj}</li>
-              ))}
-            </ul>
-
-            <h4 style={{ marginTop: "1rem" }}>الشرح:</h4>
-            <p style={{ whiteSpace: "pre-line", marginTop: "0.5rem" }}>{currentLesson.content}</p>
-
-            {currentLesson.vocabulary?.length > 0 && (
-              <>
-                <h4 style={{ marginTop: "1rem" }}>المصطلحات / المفردات الأساسية:</h4>
-                <div className="vocab-grid">
-                  {currentLesson.vocabulary.map((v, i) => (
-                    <div key={i}>
-                      <strong>{v.word}</strong>
-                      <span>{v.meaning}</span>
-                      <small>{v.example}</small>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
-        {activeTab === "courses" && (
-          <section className="section">
-            <div className="section-heading">
-              <div className="heading-icon"><BookOpen /></div>
-              <div>
-                <h2>الكورسات المتاحة</h2>
-                <p>استكشف كورسات منظمة في مختلف المهارات.</p>
+                <div ref={endRef} />
               </div>
             </div>
 
-            <div className="courses-grid">
-              {courses.length === 0 ? (
-                <p>لا توجد كورسات منشورة حالياً.</p>
-              ) : (
-                courses.map(c => (
-                  <div key={c.id} className="course-card">
-                    <h3>{c.title}</h3>
-                    <p>{c.description}</p>
-                    <span>المستوى: {c.level}</span>
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
-        )}
-
-        {activeTab === "translate" && (
-          <section className="section">
-            <div className="section-heading">
-              <div className="heading-icon"><Languages /></div>
-              <div>
-                <h2>المترجم الذكي</h2>
-                <p>ترجم أي نصوص فورياً بدقة واحترافية.</p>
-              </div>
-            </div>
-
-            <div className="panel translate-panel">
-              <form onSubmit={doTranslate}>
-                <label>اكتب النص المراد ترجمته</label>
-                <textarea
-                  rows={4}
-                  value={translationInput}
-                  onChange={e => setTranslationInput(e.target.value)}
-                  placeholder="اكتب هنا..."
-                />
-
-                <div className="translate-row">
-                  <label>إلى اللغة:</label>
-                  <select value={selectedLanguage} onChange={e => setSelectedLanguage(e.target.value)}>
-                    {LANGUAGES.map(l => (
-                      <option value={l.code} key={l.code}>{l.flag} {l.name}</option>
-                    ))}
-                  </select>
-
-                  <button className="primary" disabled={translationLoading}>
-                    {translationLoading ? <LoaderCircle className="spin" /> : "ترجم الآن"}
-                  </button>
-                </div>
-              </form>
-
-              {translationOutput && (
-                <div className="translation-result">
-                  <h4>الترجمة:</h4>
-                  <p>{translationOutput}</p>
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-
-        {activeTab === "progress" && (
-          <section className="section">
-            <div className="section-heading">
-              <div className="heading-icon"><Target /></div>
-              <div>
-                <h2>تقدمي التعليمي</h2>
-                <p>مساراتك ودروسك السابقة.</p>
-              </div>
-            </div>
-
-            <div className="paths-list">
-              {myPaths.length === 0 ? (
-                <p>لم تقم بإنشاء أي مسارات أو دروس بعد. ابدأ من قسم المدرس الذكي!</p>
-              ) : (
-                myPaths.map(p => (
-                  <div key={p.id} className="path-card">
-                    <div>
-                      <h3>{p.skill_name}</h3>
-                      <small>المستوى: {p.level} | الهدف: {p.goal}</small>
-                    </div>
-                    <span>{new Date(p.created_at).toLocaleDateString("ar")}</span>
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
-        )}
-
-      </main>
-
-      {authOpen && (
-        <div className="modal-backdrop">
-          <div className="modal">
-            <button className="close-modal" onClick={() => setAuthOpen(false)}>
-              <X size={18} />
-            </button>
-
-            <h2>{authMode === "login" ? "تسجيل الدخول" : "حساب جديد"}</h2>
-
-            <form onSubmit={handleAuth}>
-              {authMode === "signup" && (
-                <>
-                  <label>الاسم الكامل</label>
-                  <input name="full_name" placeholder="اسمك الكريم" required />
-                </>
-              )}
-
-              <label>البريد الإلكتروني</label>
-              <input type="email" name="email" placeholder="name@example.com" required />
-
-              <label>كلمة المرور</label>
-              <input type="password" name="password" placeholder="••••••••" required />
-
-              <button className="primary full" disabled={busy}>
-                {busy ? <LoaderCircle className="spin" /> : (authMode === "login" ? "دخول" : "إنشاء حساب")}
+            <form className="composer" onSubmit={sendChat}>
+              <input
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="اكتب سؤالك هنا..."
+              />
+              <button
+                type="button"
+                className="mic"
+                onClick={toggleMic}
+                aria-label="تسجيل صوتك"
+                aria-pressed={tState === "listening"}
+              >
+                <Mic size={26} />
+              </button>
+              <button className="send" disabled={chatLoading} aria-label="إرسال">
+                <Send size={22} />
               </button>
             </form>
 
-            <p className="auth-switch">
-              {authMode === "login" ? "ليس لديك حساب؟" : "لديك حساب بالفعل؟"}
+            {DEMO && (
+              <div className="demo">
+                {Object.keys(STATE_LABEL).map((k) => (
+                  <button key={k} className={tState === k ? "on" : ""} onClick={() => setTState(k)}>
+                    {k}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {lesson && (
+              <article className="lesson">
+                <h2>{lesson.title}</h2>
+                <p className="muted">{lesson.description}</p>
+                {lesson.objectives?.length > 0 && (
+                  <>
+                    <h4>الأهداف</h4>
+                    <ul>{lesson.objectives.map((o, i) => <li key={i}>{o}</li>)}</ul>
+                  </>
+                )}
+                <h4>الشرح</h4>
+                <p className="pre">{lesson.content}</p>
+                {lesson.vocabulary?.length > 0 && (
+                  <>
+                    <h4>المفردات</h4>
+                    <div className="vocab">
+                      {lesson.vocabulary.map((v, i) => (
+                        <div key={i}>
+                          <strong>{v.word}</strong>
+                          <span>{v.meaning}</span>
+                          <small>{v.example}</small>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </article>
+            )}
+          </section>
+        )}
+
+        {/* الكورسات */}
+        {tab === "courses" && (
+          <section className="page">
+            <h2 className="title">الكورسات</h2>
+            {courses.length === 0 ? (
+              <div className="empty">لا توجد كورسات منشورة بعد.</div>
+            ) : (
+              courses.map((c) => (
+                <div key={c.id} className="card">
+                  <h3>{c.title}</h3>
+                  <p className="muted">{c.description}</p>
+                  <small>المستوى: {c.level}</small>
+                </div>
+              ))
+            )}
+          </section>
+        )}
+
+        {/* المترجم */}
+        {tab === "translate" && (
+          <section className="page">
+            <h2 className="title">المترجم</h2>
+            <form className="card" onSubmit={doTranslate}>
+              <label>النص</label>
+              <textarea rows={4} value={trIn} onChange={(e) => setTrIn(e.target.value)} placeholder="اكتب هنا..." />
+              <label>إلى اللغة</label>
+              <select value={trLang} onChange={(e) => setTrLang(e.target.value)}>
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>{l.flag} {l.name}</option>
+                ))}
+              </select>
+              <button className="btn btn-blue btn-wide" disabled={trLoading}>
+                {trLoading ? <LoaderCircle className="spin" size={18} /> : "ترجم"}
+              </button>
+            </form>
+            {trOut && (
+              <div className="card result">
+                <small className="muted">الترجمة</small>
+                <p className="pre">{trOut}</p>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* تقدمي */}
+        {tab === "progress" && (
+          <section className="page">
+            <h2 className="title">تقدمي</h2>
+            {paths.length === 0 ? (
+              <div className="empty">لسه ما أنشأتش دروس. ابدأ من صفحة المدرسة.</div>
+            ) : (
+              paths.map((p, i) => (
+                <div key={p.id || i} className="card row">
+                  <div>
+                    <h3>{p.skill_name}</h3>
+                    <small className="muted">{p.level} · {p.goal}</small>
+                  </div>
+                  <small className="muted">
+                    {p.created_at ? new Date(p.created_at).toLocaleDateString("ar") : ""}
+                  </small>
+                </div>
+              ))
+            )}
+          </section>
+        )}
+      </main>
+
+      <nav className="dock" aria-label="التنقل">
+        {NAV.map(({ id, label, Icon }) => (
+          <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
+            <Icon size={22} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+
+      {authOpen && (
+        <div className="backdrop" onClick={() => setAuthOpen(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <button className="modal-close" aria-label="إغلاق" onClick={() => setAuthOpen(false)}>
+              <X size={18} />
+            </button>
+            <h2>{authMode === "login" ? "تسجيل الدخول" : "حساب جديد"}</h2>
+            <form onSubmit={handleAuth}>
+              {authMode === "signup" && (
+                <>
+                  <label>الاسم</label>
+                  <input name="full_name" required />
+                </>
+              )}
+              <label>البريد الإلكتروني</label>
+              <input type="email" name="email" placeholder="name@example.com" required />
+              <label>كلمة المرور</label>
+              <input type="password" name="password" required />
+              <button className="btn btn-blue btn-wide" disabled={busy}>
+                {busy ? <LoaderCircle className="spin" size={18} /> : authMode === "login" ? "دخول" : "إنشاء حساب"}
+              </button>
+            </form>
+            <p className="switch">
+              {authMode === "login" ? "ما عندكش حساب؟" : "عندك حساب؟"}
               <button type="button" onClick={() => setAuthMode(authMode === "login" ? "signup" : "login")}>
-                {authMode === "login" ? "انشئ حساباً جديداً" : "سجل دخولك"}
+                {authMode === "login" ? "أنشئ حساباً" : "سجّل دخولك"}
               </button>
             </p>
           </div>
@@ -529,4 +575,4 @@ export default function App() {
       )}
     </div>
   );
-  }
+                                       }
