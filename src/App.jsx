@@ -16,7 +16,7 @@ import { supabase, supabaseReady } from "./supabase";
 import { translateText } from "./ai-translate";
 import poseWave from "./teacher-wave.jpg";
 import poseThink from "./teacher-think.jpg";
-import faceImg from "./teacher-face.jpg";
+import faceImg from "./teacher-Face.jpg";
 
 const LANGUAGES = [
   { code: "en", name: "الإنجليزية", flag: "🇬🇧" },
