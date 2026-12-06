@@ -16,7 +16,7 @@ import { supabase, supabaseReady } from "./supabase";
 import { translateText } from "./ai-translate";
 import poseWave from "./teacher-wave.jpg";
 import poseThink from "./teacher-think.jpg";
-import faceImg from "./teacher-Face.jpg";
+import faceImg from "./face.jpg";
 
 const LANGUAGES = [
   { code: "en", name: "الإنجليزية", flag: "🇬🇧" },
@@ -233,7 +233,7 @@ export default function App() {
         <div className="char-card welcome-card">
           <img src={poseWave} alt="مدرستك" />
         </div>
-        <h1>مهارتي AI</h1>
+        <h1>Smart School</h1>
         <p>مدرستك الذكية. اتكلم معاها، اسألها، وتعلّم أي مهارة.</p>
         <button className="btn btn-blue btn-wide" onClick={() => setStarted(true)}>
           ابدأ التعلم <ArrowLeft size={18} />
